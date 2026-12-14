@@ -55,7 +55,8 @@ extension WWQOI {
     
     /// [常數值](https://qoiformat.org/qoi-specification.pdf)
     enum Constant {
-        static let magic: [UInt8] = "qoif".toUInt8()                // "qoif" => [0x71, 0x6F, 0x69, 0x66]
+        static let magic: String = "qoif"                           // "qoif"
+        static let magicHex: [UInt8] = magic.toUInt8()              // "qoif" => [0x71, 0x6F, 0x69, 0x66]
         static let endMarker: [UInt8] = [0, 0, 0, 0, 0, 0, 0, 1]    // 檔案結尾
         static let headerSize = 14                                  // Header大小
         static let maxPixels: UInt32 = 400_000_000                  // 能處理最大像素

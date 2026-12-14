@@ -32,7 +32,7 @@ public extension WWQOI {
         let channels: UInt8
         let colorSpace: UInt8
         
-        init(magic: String = "qoif", width: UInt32, height: UInt32, channels: UInt8, colorSpace: UInt8) {
+        init(magic: String = WWQOI.Constant.magic, width: UInt32, height: UInt32, channels: UInt8, colorSpace: UInt8) {
             self.magic = magic
             self.width = width
             self.height = height
@@ -56,14 +56,12 @@ public extension WWQOI.Image {
 extension WWQOI {
     
     /// 顏色像素 - RGBA
-    struct Pixel: Sendable {
+    struct Pixel: Sendable, Equatable {
         
         static let start = Pixel(red: 0, green: 0, blue: 0, alpha: 255)
-        static var new: Pixel { return .init(red: 0, green: 0, blue: 0, alpha: 0) }
+        static let new = Pixel(red: 0, green: 0, blue: 0, alpha: 0)
         
-        private let util: Utility = .init()
-        
-        var hashIndex: Int { return util.qoiHashIndex(red: red, green: green, blue: blue, alpha: alpha) }
+        var hashIndex: Int { return qoiHashIndex(red: red, green: green, blue: blue, alpha: alpha) }
         
         var red: UInt8
         var green: UInt8
@@ -72,27 +70,10 @@ extension WWQOI {
     }
     
     /// 8位元RGBA數值
-    struct RGBA8Buffer {
+    struct RGBA8Buffer: Sendable {
         let width: Int
         let height: Int
         let pixels: [UInt8]
-    }
-}
-
-// MARK: - Equatable + Pixel
-extension WWQOI.Pixel: Equatable {
-    
-    /// Equatable實作
-    /// - Parameters:
-    ///   - lhs: WWQOI.Pixel
-    ///   - rhs: WWQOI.Pixel
-    /// - Returns: Bool
-    static func == (lhs: WWQOI.Pixel, rhs: WWQOI.Pixel) -> Bool {
-        if (lhs.red != rhs.red) { return false }
-        if (lhs.green != rhs.green) { return false }
-        if (lhs.blue != rhs.blue) { return false }
-        if (lhs.alpha != rhs.alpha) { return false }
-        return true
     }
 }
 
@@ -101,16 +82,29 @@ extension WWQOI.Pixel {
     
     /// 將像素值還原成Pixel
     /// - Parameters:
-    ///   - input: [UInt8]
+    ///   - input: UnsafeBufferPointer<UInt8>
     ///   - offset: Int
     ///   - channelsType: WWQOI.Channels
     /// - Returns: WWQOI.Pixel
-    static func recover(from input: [UInt8], offset: Int, channelsType: WWQOI.Channels) -> WWQOI.Pixel {
-        
+    static func recover(from input: UnsafeBufferPointer<UInt8>, offset: Int, channelsType: WWQOI.Channels) -> WWQOI.Pixel {
         let alpha = (channelsType == .rgba) ? input[offset + 3] : 255
-        let pixel = WWQOI.Pixel(red: input[offset + 0], green: input[offset + 1], blue: input[offset + 2], alpha: channelsType == .rgba ? input[offset + 3] : 255)
+        return .init(red: input[offset + 0], green: input[offset + 1], blue: input[offset + 2], alpha: alpha)
+    }
+}
+
+// MARK: - Pixel
+extension WWQOI.Pixel {
         
-        return pixel
+    /// [計算QOI定義的哈希函數值 (選歷史顏色用)](https://qoiformat.org/)
+    /// - Parameters:
+    ///   - red: 紅色 (0 ~ 255)
+    ///   - green: 綠色 (0 ~ 255)
+    ///   - blue: 藍色 (0 ~ 255)
+    ///   - alpha: 透明度 (0 ~ 255)
+    /// - Returns: Int
+    func qoiHashIndex(red: UInt8, green: UInt8, blue: UInt8, alpha: UInt8) -> Int {
+        let sum = (red &* 3) &+ (green &* 5) &+ (blue &* 7) &+ (alpha &* 11)
+        return Int(sum & 63)
     }
     
     /// 將Pixel區塊加到Data中
@@ -145,16 +139,14 @@ extension WWQOI.Pixel {
     /// - Returns: EncodeType
     func parseEncodeType(by previous: WWQOI.Pixel) -> WWQOI.EncodeType {
         
-        let deltaRed = Int(red) - Int(previous.red)
-        let deltaGreen = Int(green) - Int(previous.green)
-        let deltaBlue = Int(blue) - Int(previous.blue)
+        let deltaRed = Int(Int8(truncatingIfNeeded: Int(red) - Int(previous.red)))
+        let deltaGreen = Int(Int8(truncatingIfNeeded: Int(green) - Int(previous.green)))
+        let deltaBlue = Int(Int8(truncatingIfNeeded: Int(blue) - Int(previous.blue)))
         let deltaRed_deltaGreen = deltaRed - deltaGreen
         let deltaBlue_deltaGreen = deltaBlue - deltaGreen
 
         // 有 alpha 變化，只能用 generic (QOI_OP_RGBA)
-        if alpha != previous.alpha {
-            return .rgba
-        }
+        if alpha != previous.alpha { return .rgba }
         
         // 1. QOI_OP_DIFF: R/G/B 差在 [-2,1] 之間，1-byte chunk
         if (-2 <= deltaRed && deltaRed <= 1) && (-2 <= deltaGreen && deltaGreen <= 1) && (-2 <= deltaBlue && deltaBlue <= 1) {
@@ -206,10 +198,10 @@ extension WWQOI.QOIHeader {
     /// - Returns: QOIDecodeErro?
     func checkValid() -> WWQOI.DecodeError? {
         
-        if (magic != "qoif") { return .invalidMagic }
+        if (magic != WWQOI.Constant.magic) { return .invalidMagic }
         if (width < 1) { return .invalidImageSize }
         if (height < 1) { return .invalidImageSize }
-        if (WWQOI.Constant.maxPixels < width * height) { return .invalidImageSize }
+        if UInt64(width) * UInt64(height) > UInt64(WWQOI.Constant.maxPixels) { return .invalidImageSize }
         
         guard (WWQOI.Channels(rawValue: channels) != nil) else { return .unsupportedChannels }
         guard (WWQOI.ColorSpace(rawValue: colorSpace) != nil) else { return .unsupportedColorSpace }

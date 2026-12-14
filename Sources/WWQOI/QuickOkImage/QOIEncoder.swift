@@ -41,7 +41,7 @@ private extension WWQOI.Encoder {
     /// - Returns: Data
     func encode(_ buffer: WWQOI.RGBA8Buffer, colorSpace: WWQOI.ColorSpace = .sRGBLinearAlpha) throws -> Data {
         
-        let header = WWQOI.QOIHeader(magic: "qoif", width: UInt32(buffer.width), height: UInt32(buffer.height), channels: 4, colorSpace: colorSpace.rawValue)
+        let header = WWQOI.QOIHeader(width: UInt32(buffer.width), height: UInt32(buffer.height), channels: 4, colorSpace: colorSpace.rawValue)
         
         let image = WWQOI.Image(header: header, pixels: Data(buffer.pixels))
         return try encode(image)
@@ -63,65 +63,58 @@ private extension WWQOI.Encoder {
     ///   - colorSpace: UInt8
     /// - Returns: Data
     func encode(pixels: Data, width: UInt32, height: UInt32, channels: UInt8, colorSpace: UInt8) throws -> Data {
-        
-        guard let channelsType = WWQOI.Channels(rawValue: channels) else { throw WWQOI.EncodeError.unsupportedChannels }
-        
-        let pixelStride = channels
-        let pixelCount = width * height
-        
-        guard width > 0, height > 0 else { throw WWQOI.EncodeError.pixelDataSizeMismatch }
-        let (count, overflow) = Int(width).multipliedReportingOverflow(by: Int(height))
-        
-        guard !overflow else { throw WWQOI.EncodeError.pixelDataSizeMismatch }
-        let (expected, overflow2) = count.multipliedReportingOverflow(by: Int(channels))
-        
-        guard !overflow2, pixels.count == expected else { throw WWQOI.EncodeError.pixelDataSizeMismatch }
-        
-        let input = Array(pixels)
-        var output = Data.estimateQOIBuffer(pixelCount: pixelCount)
-        
-        writeHeader(to: &output, width: width, height: height, channels: channels, colorSpace: colorSpace)
-        
-        var index = Array(repeating: WWQOI.Pixel.new, count: 64)
-        var previous = WWQOI.Pixel.start
-        var run = 0
-        
-        let lastOffset = input.count - Int(pixelStride)
-        
-        for offset in stride(from: 0, to: input.count, by: Int.Stride(pixelStride)) {
-            
-            let pixel = WWQOI.Pixel.recover(from: input, offset: offset, channelsType: channelsType)
 
-            if (pixel == previous) {
-                run += 1
-                if (run == 62) { flushRun(&run, output: &output) }
-                if (offset == lastOffset) { flushRun(&run, output: &output) }
-                continue
-            }
-            
-            flushRun(&run, output: &output)
-            
-            let indexPosition = pixel.hashIndex
-            
-            if (index[indexPosition] == pixel) {
-                output.append(WWQOI.OperationCode.index.rawValue | UInt8(indexPosition))
+        guard let channelsType = WWQOI.Channels(rawValue: channels) else { throw WWQOI.EncodeError.pixelDataSizeMismatch }
+
+        let stride = Int(channels)
+        let (count, overflow) = Int(width).multipliedReportingOverflow(by: Int(height))
+        guard width > 0, height > 0, !overflow, pixels.count == count * stride else { throw WWQOI.EncodeError.pixelDataSizeMismatch }
+
+        var output = Data.estimateQOIBuffer(pixelCount: width * height)
+        writeHeader(to: &output, width: width, height: height, channels: channels, colorSpace: colorSpace)
+
+        pixels.withUnsafeBytes { (raw: UnsafeRawBufferPointer) in
+
+            let input = raw.bindMemory(to: UInt8.self)
+            let lastOffset = input.count - stride
+
+            var index = Array(repeating: WWQOI.Pixel.new, count: 64)
+            var previous = WWQOI.Pixel.start
+            var run = 0
+
+            for offset in Swift.stride(from: 0, to: input.count, by: stride) {
+
+                let pixel = WWQOI.Pixel.recover(from: input, offset: offset, channelsType: channelsType)
+
+                if pixel == previous {
+                    run += 1
+                    if run == 62 || offset == lastOffset { flushRun(&run, output: &output) }
+                    continue
+                }
+
+                flushRun(&run, output: &output)
+
+                let indexPosition = pixel.hashIndex
+
+                if index[indexPosition] == pixel {
+                    output.append(WWQOI.OperationCode.index.rawValue | UInt8(indexPosition))
+                    previous = pixel
+                    continue
+                }
+
+                index[indexPosition] = pixel
+
+                switch pixel.parseEncodeType(by: previous) {
+                case .rgba: pixel.appendChunk(to: &output, hasAlpha: true)
+                case .rgb: pixel.appendChunk(to: &output, hasAlpha: false)
+                case let .diff(r, g, b): appendDiffChunk(to: &output, deltaRed: r, deltaGreen: g, deltaBlue: b)
+                case let .luma(g, rg, bg): appendLumaChunk(to: &output, deltaGreen: g, deltaRed_deltaGreen: rg, deltaBlue_deltaGreen: bg)
+                }
+
                 previous = pixel
-                continue
             }
-            
-            let encodeType = pixel.parseEncodeType(by: previous)
-            index[indexPosition] = pixel
-            
-            switch encodeType {
-            case .rgba: pixel.appendChunk(to: &output, hasAlpha: true)
-            case .rgb: pixel.appendChunk(to: &output, hasAlpha: false)
-            case let .diff(deltaRed, deltaGreen, deltaBlue): appendDiffChunk(to: &output, deltaRed: deltaRed, deltaGreen: deltaGreen, deltaBlue: deltaBlue)
-            case let .luma(deltaGreen, deltaRed_deltaGreen, deltaBlue_deltaGreen): appendLuamChunk(to: &output, deltaGreen: deltaGreen, deltaRed_deltaGreen: deltaRed_deltaGreen, deltaBlue_deltaGreen: deltaBlue_deltaGreen)
-            }
-            
-            previous = pixel
         }
-        
+
         output.append(contentsOf: WWQOI.Constant.endMarker)
         return output
     }
@@ -134,7 +127,7 @@ private extension WWQOI.Encoder {
     ///   - channels: UInt8
     ///   - colorSpace: UInt8
     func writeHeader(to output: inout Data, width: UInt32, height: UInt32, channels: UInt8, colorSpace: UInt8) {
-        output.append(contentsOf: WWQOI.Constant.magic)
+        output.append(contentsOf: WWQOI.Constant.magicHex)
         width.write(to: &output)
         height.write(to: &output)
         output.append(channels)
@@ -169,7 +162,7 @@ private extension WWQOI.Encoder {
     ///   - deltaGreen: Int
     ///   - deltaRed_deltaGreen: Int
     ///   - deltaBlue_deltaGreen: Int
-    func appendLuamChunk(to output: inout Data, deltaGreen: Int, deltaRed_deltaGreen: Int, deltaBlue_deltaGreen: Int) {
+    func appendLumaChunk(to output: inout Data, deltaGreen: Int, deltaRed_deltaGreen: Int, deltaBlue_deltaGreen: Int) {
         output.append(WWQOI.OperationCode.luma.rawValue | UInt8(deltaGreen + 32))
         output.append(UInt8(deltaRed_deltaGreen + 8) << 4 | UInt8(deltaBlue_deltaGreen + 8))
     }

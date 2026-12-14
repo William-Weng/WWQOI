@@ -9,7 +9,7 @@ import Foundation
 import CoreGraphics
 
 // MARK: - 工具庫
-final class Utility {}
+final class Utility: Sendable {}
 
 // MARK: - 常用工具
 extension Utility {
