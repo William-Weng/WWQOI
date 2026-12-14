@@ -74,11 +74,7 @@ extension CGImage {
         let bitsPerComponent = 8
         let bitsPerPixel = bytesPerPixel * bitsPerComponent
         let bytesPerRow = Int(qoiImage.header.width) * bytesPerPixel
-        
-        var bitmapInfo: CGBitmapInfo = CGBitmapInfo(rawValue: CGImageAlphaInfo.last.rawValue)
-            .union(.byteOrder32Big)
-        
-        if (qoiImage.header.channels == 3) { bitmapInfo = CGBitmapInfo.byteOrder32Big.union(.alphaInfoMask) }
+        let bitmapInfo: CGBitmapInfo = qoiImage.header.channels == 3 ? CGBitmapInfo(rawValue: CGImageAlphaInfo.none.rawValue) : CGBitmapInfo(rawValue: CGImageAlphaInfo.last.rawValue).union(.byteOrder32Big)
         
         guard let provider = CGDataProvider(data: qoiImage.pixels as CFData),
               let cgImage = CGImage(width: Int(qoiImage.header.width), height: Int(qoiImage.header.height), bitsPerComponent: bitsPerComponent, bitsPerPixel: bitsPerPixel, bytesPerRow: bytesPerRow, space: colorSpace, bitmapInfo: bitmapInfo, provider: provider, decode: nil, shouldInterpolate: false, intent: .defaultIntent)
@@ -97,14 +93,34 @@ extension CGImage {
     /// - Returns: RGBA8Buffer
     func toRGBA() throws -> WWQOI.RGBA8Buffer {
         
-        let bytesPerPixel = 4
-        let totalBytes = height * (width * bytesPerPixel)
+        let (rowBytes, overflow1) = width.multipliedReportingOverflow(by: 4)
+        let (total, overflow2) = height.multipliedReportingOverflow(by: rowBytes)
+        guard width > 0, height > 0, !overflow1, !overflow2 else { throw WWQOI.ImageBufferError.contextCreationFailed }
         
-        var pixels = [UInt8](repeating: 0, count: totalBytes)
-        let bitmapInfo = CGBitmapInfo.byteOrder32Big.rawValue | CGImageAlphaInfo.premultipliedLast.rawValue
-        let context = try CGContext.build(data: &pixels, bytesPerPixel: bytesPerPixel, width: width, height: height, bitmapInfo: bitmapInfo)
-        context.interpolationQuality = .none
-        context.draw(self, in: CGRect(x: 0, y: 0, width: width, height: height))
+        var pixels = [UInt8](repeating: 0, count: total)
+        let space = CGColorSpace(name: CGColorSpace.sRGB) ?? CGColorSpaceCreateDeviceRGB()
+        let info = CGBitmapInfo.byteOrder32Big.rawValue | CGImageAlphaInfo.premultipliedLast.rawValue
+        
+        try pixels.withUnsafeMutableBytes { raw in
+            
+            let context = try CGContext.build(data: raw.baseAddress, bytesPerPixel: 4, width: width, height: height, colorSpace: space, bitmapInfo: info)
+            
+            context.interpolationQuality = .none
+            context.draw(self, in: CGRect(x: 0, y: 0, width: width, height: height))
+        }
+        
+        pixels.withUnsafeMutableBufferPointer { pixel in
+            
+            for index in stride(from: 0, to: pixel.count, by: 4) {
+                
+                let a = Int(pixel[index + 3])
+                if a == 0 || a == 255 { continue }
+                
+                pixel[index] = UInt8(min(255, (Int(pixel[index]) * 255 + a / 2) / a))
+                pixel[index + 1] = UInt8(min(255, (Int(pixel[index + 1]) * 255 + a / 2) / a))
+                pixel[index + 2] = UInt8(min(255, (Int(pixel[index + 2]) * 255 + a / 2) / a))
+            }
+        }
         
         return .init(width: width, height: height, pixels: pixels)
     }

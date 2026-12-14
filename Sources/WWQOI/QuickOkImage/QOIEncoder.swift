@@ -64,11 +64,18 @@ private extension WWQOI.Encoder {
     /// - Returns: Data
     func encode(pixels: Data, width: UInt32, height: UInt32, channels: UInt8, colorSpace: UInt8) throws -> Data {
         
-        let channelsType = WWQOI.Channels(rawValue: channels) ?? .rgb
+        guard let channelsType = WWQOI.Channels(rawValue: channels) else { throw WWQOI.EncodeError.unsupportedChannels }
+        
         let pixelStride = channels
         let pixelCount = width * height
         
-        guard (pixels.count == Int(pixelCount) * Int(pixelStride)) else { throw WWQOI.EncodeError.pixelDataSizeMismatch }
+        guard width > 0, height > 0 else { throw WWQOI.EncodeError.pixelDataSizeMismatch }
+        let (count, overflow) = Int(width).multipliedReportingOverflow(by: Int(height))
+        
+        guard !overflow else { throw WWQOI.EncodeError.pixelDataSizeMismatch }
+        let (expected, overflow2) = count.multipliedReportingOverflow(by: Int(channels))
+        
+        guard !overflow2, pixels.count == expected else { throw WWQOI.EncodeError.pixelDataSizeMismatch }
         
         let input = Array(pixels)
         var output = Data.estimateQOIBuffer(pixelCount: pixelCount)
@@ -109,7 +116,7 @@ private extension WWQOI.Encoder {
             case .rgba: pixel.appendChunk(to: &output, hasAlpha: true)
             case .rgb: pixel.appendChunk(to: &output, hasAlpha: false)
             case let .diff(deltaRed, deltaGreen, deltaBlue): appendDiffChunk(to: &output, deltaRed: deltaRed, deltaGreen: deltaGreen, deltaBlue: deltaBlue)
-            case let .luma(deltaGreen, deltaRed_deltaGreen, deltaBlue_deltaGreen): appendLumaChunk(to: &output, deltaGreen: deltaGreen, deltaRed_deltaGreen: deltaRed_deltaGreen, deltaBlue_deltaGreen: deltaBlue_deltaGreen)
+            case let .luma(deltaGreen, deltaRed_deltaGreen, deltaBlue_deltaGreen): appendLuamChunk(to: &output, deltaGreen: deltaGreen, deltaRed_deltaGreen: deltaRed_deltaGreen, deltaBlue_deltaGreen: deltaBlue_deltaGreen)
             }
             
             previous = pixel
@@ -162,7 +169,7 @@ private extension WWQOI.Encoder {
     ///   - deltaGreen: Int
     ///   - deltaRed_deltaGreen: Int
     ///   - deltaBlue_deltaGreen: Int
-    func appendLumaChunk(to output: inout Data, deltaGreen: Int, deltaRed_deltaGreen: Int, deltaBlue_deltaGreen: Int) {
+    func appendLuamChunk(to output: inout Data, deltaGreen: Int, deltaRed_deltaGreen: Int, deltaBlue_deltaGreen: Int) {
         output.append(WWQOI.OperationCode.luma.rawValue | UInt8(deltaGreen + 32))
         output.append(UInt8(deltaRed_deltaGreen + 8) << 4 | UInt8(deltaBlue_deltaGreen + 8))
     }

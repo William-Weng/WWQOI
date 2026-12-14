@@ -1,13 +1,13 @@
 {
-  "originHash" : "e92873fbb2df49e33a472f7705f1cb016188ad1f778b4d0a9d7d01c76dfd7b65",
+  "originHash" : "f8ecb2f7b328bda50268e3207672a32b138215185db9d0f8f9e448eb343915d5",
   "pins" : [
     {
-      "identity" : "wwqoi",
+      "identity" : "wwbytereader",
       "kind" : "remoteSourceControl",
-      "location" : "https://github.com/William-Weng/WWQOI",
+      "location" : "https://github.com/William-Weng/WWByteReader",
       "state" : {
-        "revision" : "efde5b777cfd9c69d111f58fc5c040131a5f80c6",
-        "version" : "1.0.1"
+        "revision" : "4aa0b91db16045d30349088adb32fc434932838a",
+        "version" : "1.0.2"
       }
     }
   ],

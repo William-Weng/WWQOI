@@ -11,9 +11,9 @@
 		3D84F4DB2F89368E00839874 /* WWQOI in Frameworks */ = {isa = PBXBuildFile; productRef = 3D84F4DA2F89368E00839874 /* WWQOI */; };
 		3DA2E2BB2F87E3BD0068091A /* WWQOI in Frameworks */ = {isa = PBXBuildFile; productRef = 3DA2E2BA2F87E3BD0068091A /* WWQOI */; };
 		810D35802F9B592500FE95FA /* WWQOI in Frameworks */ = {isa = PBXBuildFile; productRef = 810D357F2F9B592500FE95FA /* WWQOI */; };
-		810D35832F9B5D4E00FE95FA /* WWQOI in Frameworks */ = {isa = PBXBuildFile; productRef = 810D35822F9B5D4E00FE95FA /* WWQOI */; };
 		811B36862F87413B006261DB /* WWQOI in Frameworks */ = {isa = PBXBuildFile; productRef = 811B36852F87413B006261DB /* WWQOI */; };
 		814F77C82F8749AB0022242D /* WWQOI in Frameworks */ = {isa = PBXBuildFile; productRef = 814F77C72F8749AB0022242D /* WWQOI */; };
+		81D1B5F230CF956700E38208 /* WWQOI in Frameworks */ = {isa = PBXBuildFile; productRef = 81D1B5F130CF956700E38208 /* WWQOI */; };
 /* End PBXBuildFile section */
 
 /* Begin PBXFileReference section */
@@ -47,7 +47,7 @@
 			buildActionMask = 2147483647;
 			files = (
 				810D35802F9B592500FE95FA /* WWQOI in Frameworks */,
-				810D35832F9B5D4E00FE95FA /* WWQOI in Frameworks */,
+				81D1B5F230CF956700E38208 /* WWQOI in Frameworks */,
 				3D84F4DB2F89368E00839874 /* WWQOI in Frameworks */,
 				3DA2E2BB2F87E3BD0068091A /* WWQOI in Frameworks */,
 				814F77C82F8749AB0022242D /* WWQOI in Frameworks */,
@@ -101,7 +101,7 @@
 				3D84F4DA2F89368E00839874 /* WWQOI */,
 				3D3C0B7E2F8936E0007F3A06 /* WWQOI */,
 				810D357F2F9B592500FE95FA /* WWQOI */,
-				810D35822F9B5D4E00FE95FA /* WWQOI */,
+				81D1B5F130CF956700E38208 /* WWQOI */,
 			);
 			productName = Example;
 			productReference = 817EE1FE2EB1FA050036B57C /* Example.app */;
@@ -132,7 +132,7 @@
 			mainGroup = 817EE1F52EB1FA050036B57C;
 			minimizedProjectReferenceProxies = 1;
 			packageReferences = (
-				810D35812F9B5D4E00FE95FA /* XCRemoteSwiftPackageReference "WWQOI" */,
+				81D1B5F030CF956700E38208 /* XCLocalSwiftPackageReference "../../@WWQOI" */,
 			);
 			preferredProjectObjectVersion = 77;
 			productRefGroup = 817EE1FF2EB1FA050036B57C /* Products */;
@@ -377,16 +377,12 @@
 		};
 /* End XCConfigurationList section */
 
-/* Begin XCRemoteSwiftPackageReference section */
-		810D35812F9B5D4E00FE95FA /* XCRemoteSwiftPackageReference "WWQOI" */ = {
-			isa = XCRemoteSwiftPackageReference;
-			repositoryURL = "https://github.com/William-Weng/WWQOI";
-			requirement = {
-				kind = upToNextMinorVersion;
-				minimumVersion = 1.0.2;
-			};
+/* Begin XCLocalSwiftPackageReference section */
+		81D1B5F030CF956700E38208 /* XCLocalSwiftPackageReference "../../@WWQOI" */ = {
+			isa = XCLocalSwiftPackageReference;
+			relativePath = "../../@WWQOI";
 		};
-/* End XCRemoteSwiftPackageReference section */
+/* End XCLocalSwiftPackageReference section */
 
 /* Begin XCSwiftPackageProductDependency section */
 		3D3C0B7E2F8936E0007F3A06 /* WWQOI */ = {
@@ -405,16 +401,15 @@
 			isa = XCSwiftPackageProductDependency;
 			productName = WWQOI;
 		};
-		810D35822F9B5D4E00FE95FA /* WWQOI */ = {
-			isa = XCSwiftPackageProductDependency;
-			package = 810D35812F9B5D4E00FE95FA /* XCRemoteSwiftPackageReference "WWQOI" */;
-			productName = WWQOI;
-		};
 		811B36852F87413B006261DB /* WWQOI */ = {
 			isa = XCSwiftPackageProductDependency;
 			productName = WWQOI;
 		};
 		814F77C72F8749AB0022242D /* WWQOI */ = {
+			isa = XCSwiftPackageProductDependency;
+			productName = WWQOI;
+		};
+		81D1B5F130CF956700E38208 /* WWQOI */ = {
 			isa = XCSwiftPackageProductDependency;
 			productName = WWQOI;
 		};

@@ -35,6 +35,7 @@ public extension WWQOI {
     enum EncodeError: Error, Sendable {
         case invalidImageSize
         case pixelDataSizeMismatch
+        case unsupportedChannels
     }
     
     /// 解碼錯誤 (解壓縮)
