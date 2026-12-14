@@ -42,8 +42,8 @@ private extension WWQOI.Encoder {
     func encode(_ buffer: WWQOI.RGBA8Buffer, colorSpace: WWQOI.ColorSpace = .sRGBLinearAlpha) throws -> Data {
         
         let header = WWQOI.QOIHeader(width: UInt32(buffer.width), height: UInt32(buffer.height), channels: 4, colorSpace: colorSpace.rawValue)
-        
         let image = WWQOI.Image(header: header, pixels: Data(buffer.pixels))
+        
         return try encode(image)
     }
     
@@ -68,6 +68,7 @@ private extension WWQOI.Encoder {
 
         let stride = Int(channels)
         let (count, overflow) = Int(width).multipliedReportingOverflow(by: Int(height))
+        
         guard width > 0, height > 0, !overflow, pixels.count == count * stride else { throw WWQOI.EncodeError.pixelDataSizeMismatch }
 
         var output = Data.estimateQOIBuffer(pixelCount: width * height)
@@ -78,7 +79,7 @@ private extension WWQOI.Encoder {
             let input = raw.bindMemory(to: UInt8.self)
             let lastOffset = input.count - stride
 
-            var index = Array(repeating: WWQOI.Pixel.new, count: 64)
+            var index = Array(repeating: WWQOI.Pixel.new, count: WWQOI.Constant.indexTableSize)
             var previous = WWQOI.Pixel.start
             var run = 0
 
@@ -88,7 +89,7 @@ private extension WWQOI.Encoder {
 
                 if pixel == previous {
                     run += 1
-                    if run == 62 || offset == lastOffset { flushRun(&run, output: &output) }
+                    if (run == WWQOI.Constant.maxRunLength || offset == lastOffset) { flushRun(&run, output: &output) }
                     continue
                 }
 

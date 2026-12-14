@@ -23,58 +23,63 @@ extension WWQOI.Decoder {
     /// - Parameters:
     ///   - data: Data
     ///   - forceChannels: WWQOI.Channels
-    /// - Returns: WWQOI.QOIImag
+    /// - Returns: WWQOI.QOIImage
     func execute(with data: Data, forceChannels: WWQOI.Channels? = nil) throws -> WWQOI.Image {
-        
+
         if let error = util.qoiCheckData(data) { throw error }
-        
+
         let header = try WWQOI.QOIHeader.build(from: data)
         if let error = header.checkValid() { throw error }
-        
+
         guard let channels = WWQOI.Channels(rawValue: header.channels) else { throw WWQOI.DecodeError.unsupportedChannels }
-        
+
         let outputChannels = forceChannels ?? channels
-        let pixelCount = Int(header.width * header.height)
         let outputStride = Int(outputChannels.rawValue)
-        
+        let pixelCount = Int(UInt64(header.width) * UInt64(header.height))
+
+        // 每個 chunk 最多代表 62 個像素，用實際資料量擋掉謊報的尺寸
+        let payload = data.count - WWQOI.Constant.headerSize
+        guard payload > 0, pixelCount <= payload * WWQOI.Constant.maxRunLength else { throw WWQOI.DecodeError.invalidData }
+
         var reader = WWByteReader(data: data, offset: WWQOI.Constant.headerSize)
-        var index = Array(repeating: WWQOI.Pixel.new, count: 64)
+        var index = Array(repeating: WWQOI.Pixel.new, count: WWQOI.Constant.indexTableSize)
         var previous = WWQOI.Pixel.start
         var run = 0
-        var output = Data(capacity: pixelCount * outputStride)
-        
+
+        var output = [UInt8]()
+        output.reserveCapacity(pixelCount * outputStride)
+
         for _ in 0..<pixelCount {
-            
+
             var pixel = previous
-            
-            defer {
-                
-                index[pixel.hashIndex] = pixel
-                previous = pixel
-                
-                output.append(pixel.red)
-                output.append(pixel.green)
-                output.append(pixel.blue)
-                
-                if (outputChannels == .rgba) { output.append(pixel.alpha) }
+
+            if run > 0 {
+                run -= 1
+            } else {
+                let byte1 = try reader.readUIntValue() as UInt8
+                let code = try WWQOI.OperationCode.find(by: byte1)
+
+                switch code {
+                case .index: pixel = index[Int(byte1 & 0x3F)]
+                case .run: run = Int(byte1 & 0x3F)
+                case .rgba: try readRGBAColor(from: &reader, pixel: &pixel)
+                case .rgb: try readRGBColor(from: &reader, pixel: &pixel)
+                case .diff: parseDiffColor(from: byte1, previous: previous, pixel: &pixel)
+                case .luma: try parseLuminanceColor(from: &reader, byte1: byte1, previous: previous, pixel: &pixel)
+                }
             }
-            
-            if (run > 0) { run -= 1; continue }
-            
-            let byte1 = try reader.readUIntValue() as UInt8
-            let byte1Code = try WWQOI.OperationCode.find(by: byte1)
-            
-            switch byte1Code {
-            case .index: pixel = index[Int(byte1 & 0x3F)]
-            case .run: run = Int(byte1 & 0x3F)
-            case .rgba: try readRGBAColor(from: &reader, pixel: &pixel)
-            case .rgb: try readRGBColor(from: &reader, pixel: &pixel)
-            case .diff: parseDiffColor(from: byte1, previous: previous, pixel: &pixel)
-            case .luma: try parseLuminanceColor(from: &reader, byte1: byte1, previous: previous, pixel: &pixel)
-            }
+
+            index[pixel.hashIndex] = pixel
+            previous = pixel
+
+            output.append(pixel.red)
+            output.append(pixel.green)
+            output.append(pixel.blue)
+            if outputChannels == .rgba { output.append(pixel.alpha) }
         }
-        
-        return .init(header: header, pixels: output)
+
+        let outputHeader = WWQOI.QOIHeader(magic: header.magic, width: header.width, height: header.height, channels: outputChannels.rawValue, colorSpace: header.colorSpace)
+        return .init(header: outputHeader, pixels: Data(output))
     }
 }
 

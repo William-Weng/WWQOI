@@ -52,10 +52,8 @@ final class ViewController: UIViewController {
             print("QOI: \(qoiURL.path)")
             
             let info = try WWQOI.shared.decode(data: qoiData)
-            let cgImge = try info.cgImage()
-            
+            let cgImage = try info.cgImage()
             let info = try WWQOI.shared.decode(data: qoiData)
-            let cgImge = try info.cgImage()
             let rawSize = Int64(info.pixels.count)._bytes(units: [.useMB])
             let pngSize = Int64(pngData.count)._bytes(units: [.useMB])
             let qoiSize = Int64(qoiData.count)._bytes(units: [.useMB])

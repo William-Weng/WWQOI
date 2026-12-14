@@ -23,7 +23,7 @@ extension Utility {
     /// - Returns: Int
     func qoiHashIndex(red: UInt8, green: UInt8, blue: UInt8, alpha: UInt8) -> Int {
         let sum = (red &* 3) &+ (green &* 5) &+ (blue &* 7) &+ (alpha &* 11)
-        return Int(sum & 63)
+        return Int(sum & UInt8(WWQOI.Constant.indexMask))
     }
     
     /// 基本QOI的文件對不對 (大小 + 結尾)

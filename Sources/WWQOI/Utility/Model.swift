@@ -60,8 +60,9 @@ extension WWQOI {
         
         static let start = Pixel(red: 0, green: 0, blue: 0, alpha: 255)
         static let new = Pixel(red: 0, green: 0, blue: 0, alpha: 0)
+        static let util = Utility()
         
-        var hashIndex: Int { return qoiHashIndex(red: red, green: green, blue: blue, alpha: alpha) }
+        var hashIndex: Int { return Self.util.qoiHashIndex(red: red, green: green, blue: blue, alpha: alpha) }
         
         var red: UInt8
         var green: UInt8
@@ -94,18 +95,6 @@ extension WWQOI.Pixel {
 
 // MARK: - Pixel
 extension WWQOI.Pixel {
-        
-    /// [計算QOI定義的哈希函數值 (選歷史顏色用)](https://qoiformat.org/)
-    /// - Parameters:
-    ///   - red: 紅色 (0 ~ 255)
-    ///   - green: 綠色 (0 ~ 255)
-    ///   - blue: 藍色 (0 ~ 255)
-    ///   - alpha: 透明度 (0 ~ 255)
-    /// - Returns: Int
-    func qoiHashIndex(red: UInt8, green: UInt8, blue: UInt8, alpha: UInt8) -> Int {
-        let sum = (red &* 3) &+ (green &* 5) &+ (blue &* 7) &+ (alpha &* 11)
-        return Int(sum & 63)
-    }
     
     /// 將Pixel區塊加到Data中
     /// - Parameter output: Data
