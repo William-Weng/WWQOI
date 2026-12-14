@@ -1,0 +1,14 @@
+{
+  "pins" : [
+    {
+      "identity" : "wwbytereader",
+      "kind" : "remoteSourceControl",
+      "location" : "https://github.com/William-Weng/WWByteReader",
+      "state" : {
+        "revision" : "4aa0b91db16045d30349088adb32fc434932838a",
+        "version" : "1.0.2"
+      }
+    }
+  ],
+  "version" : 2
+}

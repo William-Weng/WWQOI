@@ -26,6 +26,8 @@ public extension WWQOI {
     /// QOI的標頭格式
     struct QOIHeader: Sendable {
         
+        private static let util = Utility()
+        
         let magic: String
         let width: UInt32
         let height: UInt32
@@ -95,7 +97,6 @@ extension WWQOI.Pixel {
 
 // MARK: - Pixel
 extension WWQOI.Pixel {
-    
     /// 將Pixel區塊加到Data中
     /// - Parameter output: Data
     func appendChunk(to output: inout Data, hasAlpha: Bool) {
@@ -154,13 +155,13 @@ extension WWQOI.Pixel {
 
 // MARK: - QOIHeader
 extension WWQOI.QOIHeader {
-    
+        
     /// 從原始資料解析出Header
     /// - Parameter data: Data
     /// - Returns: QOIHeader
     static func build(from data: Data) throws -> WWQOI.QOIHeader {
         
-        if let error = Utility().qoiCheckData(data) { throw error }
+        if let error = util.qoiCheckData(data) { throw error }
         
         let bytes = Array(data)
         
